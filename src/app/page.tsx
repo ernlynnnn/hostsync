@@ -68,6 +68,46 @@ function datesOverlap(first: Booking, second: Booking) {
   return first.start < second.end && second.start < first.end;
 }
 
+
+function formatIcsDate(value: string) {
+  return `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6, 8)}`;
+}
+
+function getIcsField(eventText: string, fieldName: string) {
+  const line = eventText
+    .split("\n")
+    .find((currentLine) => currentLine.startsWith(fieldName));
+
+  return line?.split(":")[1]?.trim() ?? "";
+}
+
+// add ics parse functions 
+function parseIcsBookings(
+  icsText: string,
+  source: CalendarSource,
+): Booking[] {
+  const events = icsText
+    .split("BEGIN:VEVENT")
+    .slice(1)
+    .map((eventText) => eventText.split("END:VEVENT")[0]);
+
+  return events.map((eventText, index) => {
+    const summary = getIcsField(eventText, "SUMMARY");
+    const start = getIcsField(eventText, "DTSTART");
+    const end = getIcsField(eventText, "DTEND");
+
+    return {
+      id: Date.now() + index,
+      propertyId: source.propertyId,
+      platform: source.platform,
+      title: summary || `${source.platform} booking`,
+      start: formatIcsDate(start),
+      end: formatIcsDate(end),
+    };
+  });
+}
+
+
 export default function Home() {
   const [properties, setProperties] = useState<Property[]>([
     {
@@ -76,14 +116,28 @@ export default function Home() {
       address: "Bukit Bintang, Kuala Lumpur",
     },
   ]);
+
   const [sources, setSources] = useState<CalendarSource[]>([
     {
       id: 1,
       propertyId: 1,
       platform: "Airbnb",
-      url: "https://example.com/airbnb.ics",
+      url: "/airbnb-mock.ics",
+    },
+    {
+      id: 2,
+      propertyId: 1,
+      platform: "Booking.com",
+      url: "/booking-com-mock.ics",
+    },
+    {
+      id: 3,
+      propertyId: 1,
+      platform: "Agoda",
+      url: "/agoda-mock.ics",
     },
   ]);
+
   const [selectedPropertyId, setSelectedPropertyId] = useState(1);
   const [propertyName, setPropertyName] = useState("");
   const [propertyAddress, setPropertyAddress] = useState("");
@@ -178,10 +232,19 @@ export default function Home() {
   }
 
   async function loadMasterCalendar() {
-    const response = await fetch("/api/bookings"); 
-    const data = (await response.json()) as Booking[];
-    setMasterBookings(data);
+  const loadedBookings: Booking[] = [];
+
+  for (const source of sources) {
+    const response = await fetch(source.url);
+    const icsText = await response.text();
+
+    const parsedBookings = parseIcsBookings(icsText, source);
+
+    loadedBookings.push(...parsedBookings);
   }
+
+  setMasterBookings(loadedBookings);
+}
 
   const calendarDays = getJuly2026Days();
 
