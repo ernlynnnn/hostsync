@@ -26,6 +26,11 @@ type Booking = {
   end: string;
 };
 
+type CalendarDay = {
+  date: string;
+  dayNumber: number;
+}
+
 const sampleBookings: Booking[] = [
   {
     id: 1,
@@ -84,6 +89,7 @@ export default function Home() {
   const [propertyAddress, setPropertyAddress] = useState("");
   const [platform, setPlatform] = useState<Platform>("Airbnb");
   const [calendarUrl, setCalendarUrl] = useState("");
+  const [masterBookings, setMasterBookings] = useState<Booking[]>([]);
 
   const selectedProperty = properties.find(
     (property) => property.id === selectedPropertyId,
@@ -151,6 +157,34 @@ export default function Home() {
     ]);
     setCalendarUrl("");
   }
+
+  function getJuly2026Days(): CalendarDay[] {
+    const days: CalendarDay[] = [];
+
+    for (let day = 1; day <= 31; day++) {
+      const dayNumber = String(day).padStart(2, "0");
+
+      days.push({
+        date: `2026-07-${dayNumber}`,
+        dayNumber: day,
+      });
+    }
+
+    return days;
+  }
+
+  function bookingIsOnDay(booking: Booking, date: string) {
+    return booking.start <= date && booking.end > date;
+  }
+
+  async function loadMasterCalendar() {
+    const response = await fetch("/api/bookings"); 
+    const data = (await response.json()) as Booking[];
+    setMasterBookings(data);
+  }
+
+  const calendarDays = getJuly2026Days();
+
 
   return (
     <main className="min-h-screen bg-[#f7f7f2] text-stone-950">
@@ -284,6 +318,50 @@ export default function Home() {
                   </button>
                 ))}
               </div>
+            </div>
+
+            <button onClick={loadMasterCalendar}>Load Master Calendar</button>
+            <h2>Master Calendar - July 2026</h2>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(7, 1fr)",
+                gap: "8px",
+              }}
+            >
+              {calendarDays.map((day) => {
+                const bookingsForDay = masterBookings.filter((booking) =>
+                  bookingIsOnDay(booking, day.date),
+                );
+
+                return (
+                  <div
+                    key={day.date}
+                    style={{
+                      border: "1px solid #ccc",
+                      minHeight: "100px",
+                      padding: "8px",
+                    }}
+                  >
+                    <strong>{day.dayNumber}</strong>
+
+                    {bookingsForDay.map((booking) => (
+                      <div
+                        key={booking.id}
+                        style={{
+                          marginTop: "6px",
+                          padding: "4px",
+                          backgroundColor: "#e0f2fe",
+                          fontSize: "12px",
+                        }}
+                      >
+                        {booking.platform}: {booking.title}
+                      </div>
+                    ))}
+                  </div>
+                );
+              })}
             </div>
 
             <div className="grid gap-5 xl:grid-cols-[1fr_320px]">
